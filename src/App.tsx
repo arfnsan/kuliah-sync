@@ -33,7 +33,7 @@ import { TaskModal } from './components/TaskModal';
 import { TaskSection } from './components/TaskSection';
 import { ToastContainer, type ToastItem, type ToastType } from './components/ToastContainer';
 import { useRealtimeStore } from './hooks/useRealtimeStore';
-import { getStoredSession, isPrimaryAdmin, saveSession } from './lib/auth';
+import { getStoredSession, isPrimaryAdmin, saveSession, validateSession } from './lib/auth';
 import { getCourseLiveStatus, getDayNumber } from './lib/time';
 import { safeUuid } from './lib/uuid';
 import type { AuthUser, Course, Task } from './types';
@@ -135,6 +135,40 @@ export function App() {
     []
   );
 
+  const handleInvalidSession = useCallback(() => {
+    saveSession(null);
+    setCurrentUser(null);
+    setActiveTab('all');
+    hasShownAnnouncementRef.current = false;
+    lastSeenAnnUpdatedAtRef.current = null;
+    showToast(
+      'error',
+      'Sesi Tidak Valid',
+      'Akunmu tidak ditemukan di server. Silakan masuk atau daftar kembali.'
+    );
+  }, [showToast]);
+
+  // Validasi sesi tersimpan terhadap database (memperbarui ID/role atau keluar otomatis jika akun dihapus)
+  useEffect(() => {
+    if (!currentUser) return;
+    let cancelled = false;
+    void validateSession(currentUser).then((validUser) => {
+      if (cancelled) return;
+      if (!validUser) {
+        handleInvalidSession();
+      } else if (
+        validUser.id !== currentUser.id ||
+        validUser.role !== currentUser.role ||
+        validUser.name !== currentUser.name
+      ) {
+        setCurrentUser(validUser);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, handleInvalidSession]);
+
   const {
     courses,
     tasks,
@@ -158,7 +192,7 @@ export function App() {
     approveTask,
     rejectTask,
     saveAnnouncement,
-  } = useRealtimeStore(classCode, currentUser?.id);
+  } = useRealtimeStore(classCode, currentUser?.id, handleInvalidSession);
 
   // Tampilkan pop-up pengumuman perkuliahan saat membuka / refresh, dan notif real-time jika ada pesan baru dari admin
   useEffect(() => {
@@ -710,14 +744,24 @@ export function App() {
                     );
                   }
                 }}
-                onToggleLocalDone={(taskId) => {
+                onToggleLocalDone={async (taskId) => {
                   const wasDone = completedIds.has(taskId);
-                  void toggleLocalDone(taskId);
-                  showToast(
-                    'info',
-                    wasDone ? 'Status Selesai Dibatalkan' : 'Tugas Ditandai Selesai',
-                    'Tersimpan khusus untuk akunmu (sinkron di HP & PC).'
-                  );
+                  try {
+                    const ok = await toggleLocalDone(taskId);
+                    if (ok) {
+                      showToast(
+                        'info',
+                        wasDone ? 'Status Selesai Dibatalkan' : 'Tugas Ditandai Selesai',
+                        'Tersimpan khusus untuk akunmu (sinkron di HP & PC).'
+                      );
+                    }
+                  } catch (err) {
+                    showToast(
+                      'error',
+                      'Gagal Memperbarui Status',
+                      err instanceof Error ? err.message : 'Coba ulangi beberapa saat lagi.'
+                    );
+                  }
                 }}
                 onDelete={(task) =>
                   setConfirmState({

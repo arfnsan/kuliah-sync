@@ -106,6 +106,72 @@ export function saveSession(user: AuthUser | null): void {
   }
 }
 
+/**
+ * Memvalidasi sesi tersimpan terhadap database/storage agar ID & role selalu valid
+ * (mencegah error foreign key jika akun dihapus atau dibuat ulang).
+ */
+export async function validateSession(session: AuthUser): Promise<AuthUser | null> {
+  if (isSupabaseConfigured && supabase) {
+    const byId = await supabase
+      .from('app_users')
+      .select('id, name, role, created_at')
+      .eq('id', session.id)
+      .maybeSingle();
+
+    if (byId.error) {
+      // Gangguan jaringan sementara: pertahankan sesi lokal agar tidak tiba-tiba logout
+      return session;
+    }
+
+    let row = byId.data;
+    if (!row) {
+      // Coba cocokkan berdasarkan nama (jika sesi lama dari mode lokal / akun dibuat ulang)
+      const byName = await supabase
+        .from('app_users')
+        .select('id, name, role, created_at')
+        .ilike('name', session.name.trim())
+        .maybeSingle();
+      if (byName.error) return session;
+      row = byName.data;
+    }
+
+    if (!row) {
+      saveSession(null);
+      return null;
+    }
+
+    const synced: AuthUser = {
+      id: row.id as string,
+      name: row.name as string,
+      role: isPrimaryAdmin(row.name as string)
+        ? 'admin'
+        : ((row.role as UserRole) || 'member'),
+      created_at: row.created_at as string,
+    };
+    saveSession(synced);
+    return synced;
+  }
+
+  const users = readLocalUsers();
+  const found =
+    users.find((u) => u.id === session.id) ||
+    users.find((u) => u.name.toLowerCase() === session.name.trim().toLowerCase());
+
+  if (!found) {
+    saveSession(null);
+    return null;
+  }
+
+  const synced: AuthUser = {
+    id: found.id,
+    name: found.name,
+    role: isPrimaryAdmin(found.name) ? 'admin' : found.role || 'member',
+    created_at: found.created_at,
+  };
+  saveSession(synced);
+  return synced;
+}
+
 export async function registerAccount(
   rawName: string,
   password: string,

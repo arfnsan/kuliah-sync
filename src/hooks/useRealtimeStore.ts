@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   clearAllActivityLogs,
   getLogsKey,
   readLocalActivityLogs,
   recordActivity,
+  saveAndBroadcast,
 } from '../lib/activity';
 import { createSampleCourses } from '../lib/constants';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -86,7 +87,11 @@ function readLocalCompletedIds(classCode: string, userId?: string | null): Set<s
   }
 }
 
-export function useRealtimeStore(classCode: string, userId?: string | null) {
+export function useRealtimeStore(
+  classCode: string,
+  userId?: string | null,
+  onInvalidSession?: () => void
+) {
   const normalizedCode = (classCode.trim() || 'SEMESTER-5').toUpperCase();
   const [courses, setCourses] = useState<Course[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -103,6 +108,13 @@ export function useRealtimeStore(classCode: string, userId?: string | null) {
     isSupabaseConfigured ? 'connecting' : 'local'
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const coursesRef = useRef(courses);
+  const tasksRef = useRef(tasks);
+  const completedIdsRef = useRef(completedIds);
+  coursesRef.current = courses;
+  tasksRef.current = tasks;
+  completedIdsRef.current = completedIds;
 
   // Sinkronisasi status centang selesai per akun (antar HP & PC untuk akun yang sama)
   useEffect(() => {
@@ -196,14 +208,10 @@ export function useRealtimeStore(classCode: string, userId?: string | null) {
 
   const persistLocal = useCallback(
     (nextCourses: Course[], nextTasks: Task[]) => {
-      const key = getStorageKey(normalizedCode);
-      const payload: LocalPayload = { courses: nextCourses, tasks: nextTasks };
-      localStorage.setItem(key, JSON.stringify(payload));
-      if (typeof BroadcastChannel !== 'undefined') {
-        const ch = new BroadcastChannel(key);
-        ch.postMessage(payload);
-        ch.close();
-      }
+      saveAndBroadcast(getStorageKey(normalizedCode), {
+        courses: nextCourses,
+        tasks: nextTasks,
+      });
     },
     [normalizedCode]
   );
@@ -240,22 +248,22 @@ export function useRealtimeStore(classCode: string, userId?: string | null) {
   useEffect(() => {
     const interval = setInterval(() => {
       const nowMs = Date.now();
-      setTasks((prev) => {
-        const expired = prev.filter((t) => isTaskExpired(t, nowMs));
-        if (expired.length === 0) return prev;
-        const active = prev.filter((t) => !isTaskExpired(t, nowMs));
+      const currentTasks = tasksRef.current;
+      const expired = currentTasks.filter((t) => isTaskExpired(t, nowMs));
+      if (expired.length === 0) return;
 
-        if (syncMode === 'supabase' && supabase) {
-          const expiredIds = expired.map((t) => t.id);
-          void supabase.from('tasks').delete().in('id', expiredIds);
-        } else {
-          persistLocal(courses, active);
-        }
-        return active;
-      });
+      const active = currentTasks.filter((t) => !isTaskExpired(t, nowMs));
+      setTasks(active);
+
+      if (syncMode === 'supabase' && supabase) {
+        const expiredIds = expired.map((t) => t.id);
+        void supabase.from('tasks').delete().in('id', expiredIds);
+      } else {
+        persistLocal(coursesRef.current, active);
+      }
     }, 60_000);
     return () => clearInterval(interval);
-  }, [courses, persistLocal, syncMode]);
+  }, [persistLocal, syncMode]);
 
   // Muat data awal & subscribe real-time
   useEffect(() => {
@@ -456,7 +464,11 @@ export function useRealtimeStore(classCode: string, userId?: string | null) {
         (payload) => {
           if (!active) return;
           const item = payload.new as Task;
-          setTasks((prev) => prev.map((t) => (t.id === item.id ? item : t)));
+          setTasks((prev) =>
+            prev.some((t) => t.id === item.id)
+              ? prev.map((t) => (t.id === item.id ? item : t))
+              : [...prev, item]
+          );
         }
       )
       .on(
@@ -471,24 +483,26 @@ export function useRealtimeStore(classCode: string, userId?: string | null) {
       .on(
         'postgres_changes',
         {
-          event: '*',
+          event: 'INSERT',
           schema: 'public',
           table: 'activity_logs',
           filter: `class_code=eq.${normalizedCode}`,
         },
         (payload) => {
           if (!active) return;
-          if (payload.eventType === 'INSERT') {
-            const item = payload.new as ActivityLog;
-            setActivityLogs((prev) =>
-              prev.some((l) => l.id === item.id) ? prev : [item, ...prev].slice(0, 200)
-            );
-          } else if (payload.eventType === 'DELETE') {
-            const oldId = (payload.old as { id?: string }).id;
-            if (oldId) {
-              setActivityLogs((prev) => prev.filter((l) => l.id !== oldId));
-            }
-          }
+          const item = payload.new as ActivityLog;
+          setActivityLogs((prev) =>
+            prev.some((l) => l.id === item.id) ? prev : [item, ...prev].slice(0, 200)
+          );
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'activity_logs' },
+        (payload) => {
+          if (!active) return;
+          const oldId = (payload.old as { id?: string }).id;
+          if (oldId) setActivityLogs((prev) => prev.filter((l) => l.id !== oldId));
         }
       )
       .on(
@@ -521,8 +535,8 @@ export function useRealtimeStore(classCode: string, userId?: string | null) {
   }, [normalizedCode]);
 
   const toggleLocalDone = useCallback(
-    async (taskId: string) => {
-      const willBeDone = !completedIds.has(taskId);
+    async (taskId: string): Promise<boolean> => {
+      const willBeDone = !completedIdsRef.current.has(taskId);
       setCompletedIds((prev) => {
         const next = new Set(prev);
         if (willBeDone) next.add(taskId);
@@ -531,35 +545,48 @@ export function useRealtimeStore(classCode: string, userId?: string | null) {
       });
 
       if (syncMode === 'supabase' && supabase && userId) {
-        if (willBeDone) {
-          const { error } = await supabase
-            .from('user_task_completions')
-            .upsert({ user_id: userId, task_id: taskId, class_code: normalizedCode });
-          if (error) setErrorMsg(error.message);
-        } else {
-          const { error } = await supabase
-            .from('user_task_completions')
-            .delete()
-            .eq('user_id', userId)
-            .eq('task_id', taskId);
-          if (error) setErrorMsg(error.message);
+        const { error } = willBeDone
+          ? await supabase
+              .from('user_task_completions')
+              .upsert({ user_id: userId, task_id: taskId, class_code: normalizedCode })
+          : await supabase
+              .from('user_task_completions')
+              .delete()
+              .eq('user_id', userId)
+              .eq('task_id', taskId);
+
+        if (error) {
+          // Kembalikan state centang jika gagal tersimpan ke database
+          setCompletedIds((prev) => {
+            const reverted = new Set(prev);
+            if (willBeDone) reverted.delete(taskId);
+            else reverted.add(taskId);
+            return reverted;
+          });
+
+          if (error.code === '23503') {
+            if (error.message.includes('user_id')) {
+              onInvalidSession?.();
+              return false;
+            }
+            if (error.message.includes('task_id')) {
+              setTasks((prev) => prev.filter((t) => t.id !== taskId));
+              return false;
+            }
+          }
+
+          throw new Error(error.message);
         }
-        return;
+        return true;
       }
 
-      const key = getLocalDoneKey(normalizedCode, userId);
-      const nextSet = new Set(completedIds);
+      const nextSet = new Set(completedIdsRef.current);
       if (willBeDone) nextSet.add(taskId);
       else nextSet.delete(taskId);
-      const arr = Array.from(nextSet);
-      localStorage.setItem(key, JSON.stringify(arr));
-      if (typeof BroadcastChannel !== 'undefined') {
-        const ch = new BroadcastChannel(key);
-        ch.postMessage(arr);
-        ch.close();
-      }
+      saveAndBroadcast(getLocalDoneKey(normalizedCode, userId), Array.from(nextSet));
+      return true;
     },
-    [completedIds, normalizedCode, syncMode, userId]
+    [normalizedCode, onInvalidSession, syncMode, userId]
   );
 
   // CRUD Mata Kuliah
@@ -852,13 +879,7 @@ export function useRealtimeStore(classCode: string, userId?: string | null) {
         id: announcement?.id || safeUuid(),
         ...payload,
       };
-      const annKey = getAnnouncementKey(normalizedCode);
-      localStorage.setItem(annKey, JSON.stringify(next));
-      if (typeof BroadcastChannel !== 'undefined') {
-        const ch = new BroadcastChannel(annKey);
-        ch.postMessage(next);
-        ch.close();
-      }
+      saveAndBroadcast(getAnnouncementKey(normalizedCode), next);
       setAnnouncement(next);
       await pushLog(
         actorName,

@@ -4,6 +4,19 @@ import type { ActivityLog } from '../types';
 
 const LOCAL_LOGS_PREFIX = 'kuliah_sync_logs_v1';
 
+export function saveAndBroadcast<T>(key: string, value: T): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Abaikan jika kuota storage penuh / dibatasi browser
+  }
+  if (typeof BroadcastChannel !== 'undefined') {
+    const ch = new BroadcastChannel(key);
+    ch.postMessage(value);
+    ch.close();
+  }
+}
+
 export function getLogsKey(classCode: string): string {
   return `${LOCAL_LOGS_PREFIX}:${classCode.toUpperCase()}`;
 }
@@ -55,14 +68,7 @@ export async function recordActivity(input: {
 
   const existing = readLocalActivityLogs(normalizedCode);
   const next = [entry, ...existing].slice(0, 200);
-  const key = getLogsKey(normalizedCode);
-  localStorage.setItem(key, JSON.stringify(next));
-
-  if (typeof BroadcastChannel !== 'undefined') {
-    const ch = new BroadcastChannel(key);
-    ch.postMessage(next);
-    ch.close();
-  }
+  saveAndBroadcast(getLogsKey(normalizedCode), next);
 
   return entry;
 }
@@ -79,11 +85,5 @@ export async function clearAllActivityLogs(classCode: string): Promise<void> {
     return;
   }
 
-  const key = getLogsKey(normalizedCode);
-  localStorage.setItem(key, JSON.stringify([]));
-  if (typeof BroadcastChannel !== 'undefined') {
-    const ch = new BroadcastChannel(key);
-    ch.postMessage([]);
-    ch.close();
-  }
+  saveAndBroadcast(getLogsKey(normalizedCode), []);
 }
