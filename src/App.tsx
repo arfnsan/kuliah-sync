@@ -83,6 +83,7 @@ export function App() {
     mode: 'view' | 'edit';
   }>({ open: false, mode: 'view' });
   const hasShownAnnouncementRef = useRef(false);
+  const lastSeenAnnUpdatedAtRef = useRef<string | null>(null);
   const [confirmState, setConfirmState] = useState<{
     open: boolean;
     title: string;
@@ -136,14 +137,51 @@ export function App() {
     saveAnnouncement,
   } = useRealtimeStore(classCode);
 
-  // Tampilkan pop-up pengumuman perkuliahan setiap membuka / refresh aplikasi
+  // Tampilkan pop-up pengumuman perkuliahan saat membuka / refresh, dan notif real-time jika ada pesan baru dari admin
   useEffect(() => {
-    if (!currentUser || loading || hasShownAnnouncementRef.current) return;
-    if (announcement && announcement.is_active && announcement.content.trim()) {
+    if (!currentUser || loading) return;
+
+    if (!announcement || !announcement.is_active || !announcement.content.trim()) {
+      lastSeenAnnUpdatedAtRef.current = announcement?.updated_at ?? null;
+      return;
+    }
+
+    const isInitialLoad = !hasShownAnnouncementRef.current;
+    const isNewUpdate =
+      lastSeenAnnUpdatedAtRef.current !== null &&
+      lastSeenAnnUpdatedAtRef.current !== announcement.updated_at;
+
+    lastSeenAnnUpdatedAtRef.current = announcement.updated_at;
+
+    if (isInitialLoad) {
       hasShownAnnouncementRef.current = true;
       setAnnouncementModal({ open: true, mode: 'view' });
+    } else if (isNewUpdate && announcement.updated_by !== currentUser.name) {
+      showToast(
+        'info',
+        `Pengumuman Baru: ${announcement.title}`,
+        `Dari ${announcement.updated_by} — klik ikon toa untuk membaca.`
+      );
+      setAnnouncementModal({ open: true, mode: 'view' });
     }
-  }, [currentUser, loading, announcement]);
+
+    // Kirim Browser Notification jika fitur notifikasi aktif & pesan ini belum pernah dinotifikasikan
+    if (
+      notifEnabled &&
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'granted' &&
+      announcement.updated_by !== currentUser.name
+    ) {
+      const storageKey = `kuliah_sync_last_ann_notif:${classCode}`;
+      const lastNotifiedAt = localStorage.getItem(storageKey);
+      if (lastNotifiedAt !== announcement.updated_at) {
+        new Notification(`Pengumuman Baru: ${announcement.title}`, {
+          body: announcement.content.slice(0, 140),
+        });
+        localStorage.setItem(storageKey, announcement.updated_at);
+      }
+    }
+  }, [currentUser, loading, announcement, notifEnabled, classCode, showToast]);
 
   // Sinkronkan class `dark` pada <html>
   useEffect(() => {
@@ -208,7 +246,11 @@ export function App() {
     if (perm === 'granted') {
       setNotifEnabled(true);
       localStorage.setItem('kuliah_sync_notif', '1');
-      showToast('success', 'Pengingat Aktif', 'Kamu akan diingatkan jika ada tugas < 24 jam.');
+      showToast(
+        'success',
+        'Pengingat Aktif',
+        'Kamu akan diingatkan jika ada tugas < 24 jam atau pengumuman baru.'
+      );
     } else {
       showToast('error', 'Izin Ditolak', 'Aktifkan izin notifikasi di pengaturan browser.');
     }
@@ -227,6 +269,7 @@ export function App() {
     setCurrentUser(null);
     setActiveTab('all');
     hasShownAnnouncementRef.current = false;
+    lastSeenAnnUpdatedAtRef.current = null;
     showToast('info', 'Berhasil Keluar', 'Kamu telah keluar dari akun.');
   }
 
@@ -359,11 +402,15 @@ export function App() {
               </button>
             )}
 
-            {/* Toggle Pengingat Deadline */}
+            {/* Toggle Pengingat Deadline & Pengumuman */}
             <button
               type="button"
               onClick={() => void handleToggleNotif()}
-              title={notifEnabled ? 'Matikan pengingat deadline' : 'Aktifkan pengingat deadline'}
+              title={
+                notifEnabled
+                  ? 'Matikan notifikasi tugas & pengumuman'
+                  : 'Aktifkan notifikasi tugas & pengumuman'
+              }
               className={`rounded-xl border p-1.5 transition ${
                 notifEnabled
                   ? 'border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-400'
