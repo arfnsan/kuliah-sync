@@ -154,7 +154,7 @@ export function TaskSection({
                     )}
                   </div>
                   {task.notes && (
-                    <p className="break-words text-xs text-slate-600 dark:text-slate-300">
+                    <p className="break-words [overflow-wrap:anywhere] text-xs text-slate-600 dark:text-slate-300">
                       {task.notes}
                     </p>
                   )}
@@ -294,7 +294,7 @@ export function TaskSection({
             return (
               <div
                 key={task.id}
-                className={`group rounded-2xl border bg-white p-4 transition dark:bg-slate-900 ${
+                className={`group overflow-hidden rounded-2xl border bg-white p-4 transition dark:bg-slate-900 ${
                   isDone
                     ? 'border-slate-200/80 opacity-75 dark:border-slate-800'
                     : countdown.isOverdue
@@ -371,7 +371,7 @@ export function TaskSection({
                     </div>
 
                     {task.notes && (
-                      <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                      <p className="mt-1.5 break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                         {task.notes}
                       </p>
                     )}

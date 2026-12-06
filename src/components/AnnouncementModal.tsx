@@ -93,7 +93,7 @@ export function AnnouncementModal({
         {/* Konten */}
         {mode === 'view' ? (
           <div className="space-y-4 p-5 sm:p-6">
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 text-sm leading-relaxed text-slate-800 whitespace-pre-line dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-100">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 text-sm leading-relaxed text-slate-800 whitespace-pre-line break-words [overflow-wrap:anywhere] dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-100">
               {announcement?.content || 'Belum ada pesan perkuliahan saat ini.'}
             </div>
 

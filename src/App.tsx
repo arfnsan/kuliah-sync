@@ -354,33 +354,55 @@ export function App() {
   const canManageSchedule = isMainAccount || currentUser.role === 'admin';
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
-              <GraduationCap className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg dark:text-slate-100">
-                  KuliahSync
-                </h1>
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                  {classCode}
-                </span>
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs sm:h-10 sm:w-10">
+                <GraduationCap className="h-5 w-5" />
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">{formattedClock}</p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <h1 className="truncate text-sm font-bold tracking-tight text-slate-900 sm:text-lg dark:text-slate-100">
+                    KuliahSync
+                  </h1>
+                  <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 sm:px-2 sm:text-[11px] dark:bg-slate-800 dark:text-slate-200">
+                    {classCode}
+                  </span>
+                </div>
+                <p className="truncate text-[10px] text-slate-500 sm:text-[11px] dark:text-slate-400">
+                  {formattedClock}
+                </p>
+              </div>
+            </div>
+
+            {/* Status Real-time tampil kompak di kanan atas pada mobile */}
+            <div
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold sm:hidden ${
+                realtimeStatus === 'connected'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : realtimeStatus === 'local'
+                  ? 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-300'
+                  : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300'
+              }`}
+            >
+              {realtimeStatus === 'connecting' ? (
+                <WifiOff className="h-3 w-3" />
+              ) : (
+                <Wifi className="h-3 w-3" />
+              )}
+              <span>{realtimeStatus === 'connected' ? 'Cloud' : realtimeStatus === 'local' ? 'Lokal' : 'Sync'}</span>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Status Real-time */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end sm:gap-2">
+            {/* Status Real-time Desktop */}
             <div
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+              className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${
                 realtimeStatus === 'connected'
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300'
                   : realtimeStatus === 'local'
@@ -407,67 +429,79 @@ export function App() {
               </span>
             </div>
 
-            {/* Tombol Pengumuman Perkuliahan */}
-            {(isMainAccount || (announcement?.is_active && announcement.content.trim())) && (
+            <div className="flex items-center gap-1.5">
+              {/* Tombol Pengumuman Perkuliahan */}
+              {(isMainAccount || (announcement?.is_active && announcement.content.trim())) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAnnouncementModal({
+                      open: true,
+                      mode: isMainAccount ? 'edit' : 'view',
+                    })
+                  }
+                  title={
+                    isMainAccount
+                      ? 'Atur pesan pengumuman perkuliahan'
+                      : 'Lihat pengumuman perkuliahan'
+                  }
+                  className="relative rounded-xl border border-indigo-200 bg-indigo-50 p-1.5 text-indigo-600 transition hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-950"
+                >
+                  <Megaphone className="h-4 w-4" />
+                  {announcement?.is_active && announcement.content.trim() && (
+                    <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-rose-500" />
+                  )}
+                </button>
+              )}
+
+              {/* Toggle Pengingat Deadline & Pengumuman */}
               <button
                 type="button"
-                onClick={() =>
-                  setAnnouncementModal({
-                    open: true,
-                    mode: isMainAccount ? 'edit' : 'view',
-                  })
-                }
+                onClick={() => void handleToggleNotif()}
                 title={
-                  isMainAccount
-                    ? 'Atur pesan pengumuman perkuliahan'
-                    : 'Lihat pengumuman perkuliahan'
+                  notifEnabled
+                    ? 'Matikan notifikasi tugas & pengumuman'
+                    : 'Aktifkan notifikasi tugas & pengumuman'
                 }
-                className="relative rounded-xl border border-indigo-200 bg-indigo-50 p-1.5 text-indigo-600 transition hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-950"
+                className={`rounded-xl border p-1.5 transition ${
+                  notifEnabled
+                    ? 'border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-400'
+                    : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800'
+                }`}
               >
-                <Megaphone className="h-4 w-4" />
-                {announcement?.is_active && announcement.content.trim() && (
-                  <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-rose-500" />
-                )}
+                {notifEnabled ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
               </button>
-            )}
 
-            {/* Toggle Pengingat Deadline & Pengumuman */}
-            <button
-              type="button"
-              onClick={() => void handleToggleNotif()}
-              title={
-                notifEnabled
-                  ? 'Matikan notifikasi tugas & pengumuman'
-                  : 'Aktifkan notifikasi tugas & pengumuman'
-              }
-              className={`rounded-xl border p-1.5 transition ${
-                notifEnabled
-                  ? 'border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-400'
-                  : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800'
-              }`}
-            >
-              {notifEnabled ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
-            </button>
+              {/* Toggle Dark Mode */}
+              <button
+                type="button"
+                onClick={() => setDarkMode((prev) => !prev)}
+                title={darkMode ? 'Mode Terang' : 'Mode Gelap'}
+                className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-600 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                {darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+              </button>
 
-            {/* Toggle Dark Mode */}
-            <button
-              type="button"
-              onClick={() => setDarkMode((prev) => !prev)}
-              title={darkMode ? 'Mode Terang' : 'Mode Gelap'}
-              className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-600 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              {darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
-            </button>
+              <button
+                type="button"
+                onClick={() => setShareModalOpen(true)}
+                title="Kelas & Bagikan"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:px-3 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <Share2 className="h-4 w-4 text-indigo-600 sm:h-3.5 sm:w-3.5" />
+                <span className="hidden sm:inline">Kelas & Bagikan</span>
+              </button>
+            </div>
 
-            <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+            <div className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
               {isMainAccount ? (
-                <ShieldCheck className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
               ) : (
-                <UserCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                <UserCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
               )}
-              <span>{currentUser.name}</span>
+              <span className="truncate">{currentUser.name}</span>
               {isMainAccount && (
-                <span className="rounded bg-indigo-600 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                <span className="shrink-0 rounded bg-indigo-600 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
                   Utama
                 </span>
               )}
@@ -481,7 +515,7 @@ export function App() {
                   })
                 }
                 title="Ganti password"
-                className="ml-1 rounded-md p-1 text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900"
+                className="shrink-0 rounded-md p-1 text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900"
               >
                 <KeyRound className="h-3.5 w-3.5" />
               </button>
@@ -489,21 +523,12 @@ export function App() {
                 type="button"
                 onClick={handleLogout}
                 title="Keluar akun"
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950"
+                className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Keluar</span>
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setShareModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              <Share2 className="h-3.5 w-3.5 text-indigo-600" />
-              <span className="hidden sm:inline">Kelas & Bagikan</span>
-            </button>
           </div>
         </div>
       </header>

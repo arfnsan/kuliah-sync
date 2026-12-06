@@ -379,7 +379,7 @@ export function MonitoringSection({
                     <span className="font-bold text-slate-900 dark:text-slate-100">
                       {log.actor_name}
                     </span>
-                    <span className="break-words text-slate-600 dark:text-slate-300">
+                    <span className="break-words [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">
                       {log.detail}
                     </span>
                   </div>
