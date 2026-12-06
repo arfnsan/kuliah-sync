@@ -557,9 +557,10 @@ export function useRealtimeStore(classCode: string) {
           const item = data as Task;
           setTasks((prev) => (prev.some((t) => t.id === item.id) ? prev : [...prev, item]));
         }
+        const actionLabel = input.is_approved === false ? 'Ajukan Tugas' : 'Tambah Tugas';
         await pushLog(
           input.created_by,
-          'Tambah Tugas',
+          actionLabel,
           'task',
           `${input.title}${input.course_name ? ` (${input.course_name})` : ''}`
         );
@@ -577,9 +578,10 @@ export function useRealtimeStore(classCode: string) {
         persistLocal(courses, next);
         return next;
       });
+      const actionLabel = input.is_approved === false ? 'Ajukan Tugas' : 'Tambah Tugas';
       await pushLog(
         input.created_by,
-        'Tambah Tugas',
+        actionLabel,
         'task',
         `${input.title}${input.course_name ? ` (${input.course_name})` : ''}`
       );
@@ -639,6 +641,60 @@ export function useRealtimeStore(classCode: string) {
         return next;
       });
       await pushLog(actorName, 'Hapus Tugas', 'task', taskTitle || id);
+    },
+    [courses, persistLocal, pushLog, syncMode]
+  );
+
+  const approveTask = useCallback(
+    async (task: Task, actorName: string) => {
+      if (syncMode === 'supabase' && supabase) {
+        const { data, error } = await supabase
+          .from('tasks')
+          .update({ is_approved: true, updated_by: actorName })
+          .eq('id', task.id)
+          .select()
+          .single();
+        if (error) {
+          setErrorMsg(error.message);
+          throw new Error(error.message);
+        }
+        if (data) {
+          const item = data as Task;
+          setTasks((prev) => prev.map((t) => (t.id === task.id ? item : t)));
+        }
+        await pushLog(actorName, 'Setujui Tugas', 'task', `${task.title} (dari ${task.created_by})`);
+        return;
+      }
+      setTasks((prev) => {
+        const next = prev.map((t) =>
+          t.id === task.id ? { ...t, is_approved: true, updated_by: actorName } : t
+        );
+        persistLocal(courses, next);
+        return next;
+      });
+      await pushLog(actorName, 'Setujui Tugas', 'task', `${task.title} (dari ${task.created_by})`);
+    },
+    [courses, persistLocal, pushLog, syncMode]
+  );
+
+  const rejectTask = useCallback(
+    async (task: Task, actorName: string) => {
+      if (syncMode === 'supabase' && supabase) {
+        const { error } = await supabase.from('tasks').delete().eq('id', task.id);
+        if (error) {
+          setErrorMsg(error.message);
+          throw new Error(error.message);
+        }
+        setTasks((prev) => prev.filter((t) => t.id !== task.id));
+        await pushLog(actorName, 'Tolak Tugas', 'task', `${task.title} (dari ${task.created_by})`);
+        return;
+      }
+      setTasks((prev) => {
+        const next = prev.filter((t) => t.id !== task.id);
+        persistLocal(courses, next);
+        return next;
+      });
+      await pushLog(actorName, 'Tolak Tugas', 'task', `${task.title} (dari ${task.created_by})`);
     },
     [courses, persistLocal, pushLog, syncMode]
   );
@@ -719,6 +775,8 @@ export function useRealtimeStore(classCode: string) {
     addTask,
     updateTask,
     deleteTask,
+    approveTask,
+    rejectTask,
     saveAnnouncement,
   };
 }

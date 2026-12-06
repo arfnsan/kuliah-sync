@@ -8,6 +8,7 @@ interface TaskModalProps {
   initial?: Task | null;
   courses: Course[];
   currentUserName: string;
+  requiresApproval?: boolean;
   onClose: () => void;
   onSave: (
     data: Omit<Task, 'id' | 'class_code' | 'created_at'>
@@ -24,6 +25,7 @@ export function TaskModal({
   initial,
   courses,
   currentUserName,
+  requiresApproval = false,
   onClose,
   onSave,
 }: TaskModalProps) {
@@ -72,6 +74,7 @@ export function TaskModal({
         notes: notes.trim(),
         created_by: initial ? initial.created_by : currentUserName,
         updated_by: currentUserName,
+        is_approved: initial ? initial.is_approved ?? true : !requiresApproval,
       });
       onClose();
     } finally {
@@ -84,7 +87,7 @@ export function TaskModal({
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-            {initial ? 'Edit Tugas Kuliah' : 'Tambah Tugas Baru'}
+            {initial ? 'Edit Tugas Kuliah' : requiresApproval ? 'Ajukan Tugas Baru' : 'Tambah Tugas Baru'}
           </h3>
           <button
             type="button"
@@ -205,6 +208,13 @@ export function TaskModal({
             />
           </div>
 
+          {requiresApproval && !initial && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300">
+              Pengajuan tugasmu perlu disetujui oleh <strong>Admin / Akun Utama</strong> terlebih
+              dahulu sebelum tampil di daftar tugas kelas.
+            </div>
+          )}
+
           <p className="text-[11px] text-slate-400 dark:text-slate-500">
             Catatan: Tugas akan otomatis terhapus dari database 3 hari setelah melewati deadline.
           </p>
@@ -222,7 +232,13 @@ export function TaskModal({
               disabled={saving}
               className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
             >
-              {saving ? 'Menyimpan...' : initial ? 'Simpan Perubahan' : 'Tambah Tugas'}
+              {saving
+                ? 'Menyimpan...'
+                : initial
+                ? 'Simpan Perubahan'
+                : requiresApproval
+                ? 'Ajukan ke Admin'
+                : 'Tambah Tugas'}
             </button>
           </div>
         </form>

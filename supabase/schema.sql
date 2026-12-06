@@ -34,6 +34,7 @@ create table if not exists public.tasks (
   notes text default '',
   created_by text not null default 'Mahasiswa',
   updated_by text not null default 'Mahasiswa',
+  is_approved boolean not null default true,
   created_at timestamptz not null default now()
 );
 

@@ -37,6 +37,7 @@ export interface Task {
   notes: string;
   created_by: string;
   updated_by: string;
+  is_approved?: boolean;
   created_at: string;
 }
 

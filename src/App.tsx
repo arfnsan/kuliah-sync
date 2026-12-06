@@ -155,6 +155,8 @@ export function App() {
     addTask,
     updateTask,
     deleteTask,
+    approveTask,
+    rejectTask,
     saveAnnouncement,
   } = useRealtimeStore(classCode);
 
@@ -231,7 +233,7 @@ export function App() {
     }
 
     const urgent = tasks.filter((t) => {
-      if (completedIds.has(t.id) || notified.has(t.id)) return false;
+      if (t.is_approved === false || completedIds.has(t.id) || notified.has(t.id)) return false;
       const diff = new Date(t.deadline).getTime() - now.getTime();
       return diff <= 24 * 3600 * 1000;
     });
@@ -303,8 +305,9 @@ export function App() {
     const todayNum = getDayNumber(now);
     const todayCourses = courses.filter((c) => c.day_of_week === todayNum);
     const ongoingCourse = todayCourses.find((c) => getCourseLiveStatus(c, now) === 'ongoing');
-    const activeTasks = tasks.filter((t) => !completedIds.has(t.id));
-    const doneTasks = tasks.filter((t) => completedIds.has(t.id));
+    const approvedTasks = tasks.filter((t) => t.is_approved !== false);
+    const activeTasks = approvedTasks.filter((t) => !completedIds.has(t.id));
+    const doneTasks = approvedTasks.filter((t) => completedIds.has(t.id));
     const urgentTasks = activeTasks.filter(
       (t) => new Date(t.deadline).getTime() - now.getTime() <= 24 * 3600 * 1000
     );
@@ -648,6 +651,7 @@ export function App() {
                 completedIds={completedIds}
                 now={now}
                 canManage={canManageSchedule}
+                currentUserName={currentUser.name}
                 onAdd={() => {
                   setEditingTask(null);
                   setTaskModalOpen(true);
@@ -656,6 +660,30 @@ export function App() {
                   if (!canManageSchedule) return;
                   setEditingTask(task);
                   setTaskModalOpen(true);
+                }}
+                onApprove={async (task) => {
+                  try {
+                    await approveTask(task, currentUser.name);
+                    showToast('success', 'Tugas Disetujui', `"${task.title}" kini tampil di daftar tugas kelas.`);
+                  } catch (err) {
+                    showToast(
+                      'error',
+                      'Gagal Menyetujui',
+                      err instanceof Error ? err.message : 'Terjadi kesalahan.'
+                    );
+                  }
+                }}
+                onReject={async (task) => {
+                  try {
+                    await rejectTask(task, currentUser.name);
+                    showToast('info', 'Pengajuan Ditolak', `"${task.title}" telah ditolak dan dihapus.`);
+                  } catch (err) {
+                    showToast(
+                      'error',
+                      'Gagal Menolak',
+                      err instanceof Error ? err.message : 'Terjadi kesalahan.'
+                    );
+                  }
                 }}
                 onToggleLocalDone={(taskId) => {
                   const wasDone = completedIds.has(taskId);
@@ -772,6 +800,7 @@ export function App() {
         initial={editingTask}
         courses={courses}
         currentUserName={currentUser.name}
+        requiresApproval={!canManageSchedule}
         onClose={() => setTaskModalOpen(false)}
         onSave={async (data) => {
           try {
@@ -780,7 +809,15 @@ export function App() {
               showToast('success', 'Tugas Diperbarui', `${data.title} berhasil disimpan.`);
             } else {
               await addTask(data);
-              showToast('success', 'Tugas Ditambahkan', `${data.title} berhasil ditambahkan.`);
+              if (!canManageSchedule) {
+                showToast(
+                  'info',
+                  'Pengajuan Terkirim',
+                  `"${data.title}" menunggu persetujuan Admin sebelum tampil di list.`
+                );
+              } else {
+                showToast('success', 'Tugas Ditambahkan', `${data.title} berhasil ditambahkan.`);
+              }
             }
           } catch (err) {
             showToast(
