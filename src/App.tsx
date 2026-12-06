@@ -647,12 +647,13 @@ export function App() {
                 courses={courses}
                 completedIds={completedIds}
                 now={now}
-                currentUser={currentUser}
+                canManage={canManageSchedule}
                 onAdd={() => {
                   setEditingTask(null);
                   setTaskModalOpen(true);
                 }}
                 onEdit={(task) => {
+                  if (!canManageSchedule) return;
                   setEditingTask(task);
                   setTaskModalOpen(true);
                 }}

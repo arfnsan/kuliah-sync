@@ -11,10 +11,9 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { isPrimaryAdmin } from '../lib/auth';
 import { PRIORITY_CONFIG } from '../lib/constants';
 import { formatDateTimeId, formatDeadlineCountdown } from '../lib/time';
-import type { AuthUser, Course, Task, TaskPriority } from '../types';
+import type { Course, Task, TaskPriority } from '../types';
 import type { ToastType } from './ToastContainer';
 
 interface TaskSectionProps {
@@ -22,7 +21,7 @@ interface TaskSectionProps {
   courses: Course[];
   completedIds: Set<string>;
   now: Date;
-  currentUser: AuthUser;
+  canManage: boolean;
   onAdd: () => void;
   onEdit: (task: Task) => void;
   onToggleLocalDone: (taskId: string) => void;
@@ -35,7 +34,7 @@ export function TaskSection({
   courses,
   completedIds,
   now,
-  currentUser,
+  canManage,
   onAdd,
   onEdit,
   onToggleLocalDone,
@@ -225,7 +224,6 @@ export function TaskSection({
             const isDone = completedIds.has(task.id);
             const countdown = formatDeadlineCountdown(task.deadline, now, isDone);
             const prio = PRIORITY_CONFIG[task.priority] || PRIORITY_CONFIG.medium;
-            const canDelete = currentUser.role === 'admin' || isPrimaryAdmin(currentUser);
 
             return (
               <div
@@ -283,24 +281,25 @@ export function TaskSection({
                           {prio.label}
                         </span>
 
-                        <button
-                          type="button"
-                          onClick={() => onEdit(task)}
-                          title="Edit tugas"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                        >
-                          <Edit2 className="h-3.5 w-3.5" />
-                        </button>
-
-                        {canDelete && (
-                          <button
-                            type="button"
-                            onClick={() => onDelete(task)}
-                            title="Hapus tugas"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                        {canManage && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => onEdit(task)}
+                              title="Edit tugas"
+                              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDelete(task)}
+                              title="Hapus tugas"
+                              className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
