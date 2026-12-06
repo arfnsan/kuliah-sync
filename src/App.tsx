@@ -391,17 +391,17 @@ export function App() {
             </div>
 
             {/* Tombol Pengumuman Perkuliahan */}
-            {(canManageSchedule || (announcement?.is_active && announcement.content.trim())) && (
+            {(isMainAccount || (announcement?.is_active && announcement.content.trim())) && (
               <button
                 type="button"
                 onClick={() =>
                   setAnnouncementModal({
                     open: true,
-                    mode: canManageSchedule ? 'edit' : 'view',
+                    mode: isMainAccount ? 'edit' : 'view',
                   })
                 }
                 title={
-                  canManageSchedule
+                  isMainAccount
                     ? 'Atur pesan pengumuman perkuliahan'
                     : 'Lihat pengumuman perkuliahan'
                 }
@@ -810,7 +810,7 @@ export function App() {
         open={announcementModal.open}
         initialMode={announcementModal.mode}
         announcement={announcement}
-        canEdit={canManageSchedule}
+        canEdit={isMainAccount}
         onClose={() => setAnnouncementModal((prev) => ({ ...prev, open: false }))}
         onSave={async (input) => {
           try {
