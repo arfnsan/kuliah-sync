@@ -24,8 +24,8 @@ function getStorageKey(classCode: string): string {
   return `${STORAGE_KEY_PREFIX}:${classCode.toUpperCase()}`;
 }
 
-function getLocalDoneKey(classCode: string): string {
-  return `${LOCAL_DONE_PREFIX}:${classCode.toUpperCase()}`;
+function getLocalDoneKey(classCode: string, userId?: string | null): string {
+  return `${LOCAL_DONE_PREFIX}:${classCode.toUpperCase()}:${userId || 'anon'}`;
 }
 
 function getAnnouncementKey(classCode: string): string {
@@ -75,9 +75,9 @@ function readLocalData(classCode: string): LocalPayload {
   return initial;
 }
 
-function readLocalCompletedIds(classCode: string): Set<string> {
+function readLocalCompletedIds(classCode: string, userId?: string | null): Set<string> {
   try {
-    const raw = localStorage.getItem(getLocalDoneKey(classCode));
+    const raw = localStorage.getItem(getLocalDoneKey(classCode, userId));
     if (!raw) return new Set();
     const arr = JSON.parse(raw) as string[];
     return new Set(Array.isArray(arr) ? arr : []);
@@ -86,14 +86,14 @@ function readLocalCompletedIds(classCode: string): Set<string> {
   }
 }
 
-export function useRealtimeStore(classCode: string) {
+export function useRealtimeStore(classCode: string, userId?: string | null) {
   const normalizedCode = (classCode.trim() || 'SEMESTER-5').toUpperCase();
   const [courses, setCourses] = useState<Course[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
   const [completedIds, setCompletedIds] = useState<Set<string>>(() =>
-    readLocalCompletedIds(normalizedCode)
+    userId ? readLocalCompletedIds(normalizedCode, userId) : new Set()
   );
   const [loading, setLoading] = useState(true);
   const [syncMode, setSyncMode] = useState<SyncMode>(
@@ -104,9 +104,95 @@ export function useRealtimeStore(classCode: string) {
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Sinkronisasi status centang selesai per akun (antar HP & PC untuk akun yang sama)
   useEffect(() => {
-    setCompletedIds(readLocalCompletedIds(normalizedCode));
-  }, [normalizedCode]);
+    let active = true;
+
+    if (!userId) {
+      setCompletedIds(new Set());
+      return;
+    }
+
+    if (!isSupabaseConfigured || !supabase) {
+      setCompletedIds(readLocalCompletedIds(normalizedCode, userId));
+      const key = getLocalDoneKey(normalizedCode, userId);
+      const ch = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(key) : null;
+      if (ch) {
+        ch.onmessage = (ev: MessageEvent<string[]>) => {
+          if (active && Array.isArray(ev.data)) setCompletedIds(new Set(ev.data));
+        };
+      }
+      return () => {
+        active = false;
+        ch?.close();
+      };
+    }
+
+    const client = supabase;
+
+    async function fetchCompletions() {
+      const { data, error } = await client
+        .from('user_task_completions')
+        .select('task_id')
+        .eq('user_id', userId)
+        .eq('class_code', normalizedCode);
+
+      if (!active || error || !data) return;
+      setCompletedIds(new Set(data.map((row) => row.task_id as string)));
+    }
+
+    void fetchCompletions();
+
+    const channel = client
+      .channel(`completions:${normalizedCode}:${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'user_task_completions',
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => {
+          if (!active) return;
+          const row = payload.new as { task_id?: string; class_code?: string };
+          if (row.task_id && (!row.class_code || row.class_code === normalizedCode)) {
+            setCompletedIds((prev) => {
+              if (prev.has(row.task_id!)) return prev;
+              const next = new Set(prev);
+              next.add(row.task_id!);
+              return next;
+            });
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'user_task_completions',
+        },
+        (payload) => {
+          if (!active) return;
+          const old = payload.old as { user_id?: string; task_id?: string };
+          if (old.task_id && (!old.user_id || old.user_id === userId)) {
+            setCompletedIds((prev) => {
+              if (!prev.has(old.task_id!)) return prev;
+              const next = new Set(prev);
+              next.delete(old.task_id!);
+              return next;
+            });
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      client.removeChannel(channel);
+    };
+  }, [normalizedCode, userId]);
 
   const persistLocal = useCallback(
     (nextCourses: Course[], nextTasks: Task[]) => {
@@ -435,16 +521,45 @@ export function useRealtimeStore(classCode: string) {
   }, [normalizedCode]);
 
   const toggleLocalDone = useCallback(
-    (taskId: string) => {
+    async (taskId: string) => {
+      const willBeDone = !completedIds.has(taskId);
       setCompletedIds((prev) => {
         const next = new Set(prev);
-        if (next.has(taskId)) next.delete(taskId);
-        else next.add(taskId);
-        localStorage.setItem(getLocalDoneKey(normalizedCode), JSON.stringify(Array.from(next)));
+        if (willBeDone) next.add(taskId);
+        else next.delete(taskId);
         return next;
       });
+
+      if (syncMode === 'supabase' && supabase && userId) {
+        if (willBeDone) {
+          const { error } = await supabase
+            .from('user_task_completions')
+            .upsert({ user_id: userId, task_id: taskId, class_code: normalizedCode });
+          if (error) setErrorMsg(error.message);
+        } else {
+          const { error } = await supabase
+            .from('user_task_completions')
+            .delete()
+            .eq('user_id', userId)
+            .eq('task_id', taskId);
+          if (error) setErrorMsg(error.message);
+        }
+        return;
+      }
+
+      const key = getLocalDoneKey(normalizedCode, userId);
+      const nextSet = new Set(completedIds);
+      if (willBeDone) nextSet.add(taskId);
+      else nextSet.delete(taskId);
+      const arr = Array.from(nextSet);
+      localStorage.setItem(key, JSON.stringify(arr));
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel(key);
+        ch.postMessage(arr);
+        ch.close();
+      }
     },
-    [normalizedCode]
+    [completedIds, normalizedCode, syncMode, userId]
   );
 
   // CRUD Mata Kuliah

@@ -158,7 +158,7 @@ export function App() {
     approveTask,
     rejectTask,
     saveAnnouncement,
-  } = useRealtimeStore(classCode);
+  } = useRealtimeStore(classCode, currentUser?.id);
 
   // Tampilkan pop-up pengumuman perkuliahan saat membuka / refresh, dan notif real-time jika ada pesan baru dari admin
   useEffect(() => {
@@ -576,7 +576,7 @@ export function App() {
               {stats.activeCount}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-              Belum dicentang di perangkat ini
+              Belum dicentang di akunmu
             </p>
           </div>
 
@@ -593,12 +593,12 @@ export function App() {
 
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-              <span>Selesai (Perangkat Ini)</span>
+              <span>Selesai (Akun Kamu)</span>
               <CheckSquare className="h-4 w-4 text-emerald-500" />
             </div>
             <p className="mt-2 text-2xl font-bold text-emerald-600">{stats.doneCount}</p>
             <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-              Khusus centangan kamu
+              Sinkron di semua perangkatmu
             </p>
           </div>
         </div>
@@ -712,11 +712,11 @@ export function App() {
                 }}
                 onToggleLocalDone={(taskId) => {
                   const wasDone = completedIds.has(taskId);
-                  toggleLocalDone(taskId);
+                  void toggleLocalDone(taskId);
                   showToast(
                     'info',
                     wasDone ? 'Status Selesai Dibatalkan' : 'Tugas Ditandai Selesai',
-                    'Perubahan centang hanya tersimpan di perangkat ini.'
+                    'Tersimpan khusus untuk akunmu (sinkron di HP & PC).'
                   );
                 }}
                 onDelete={(task) =>

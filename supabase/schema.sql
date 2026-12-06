@@ -58,6 +58,14 @@ create table if not exists public.announcements (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.user_task_completions (
+  user_id uuid not null references public.app_users(id) on delete cascade,
+  task_id uuid not null references public.tasks(id) on delete cascade,
+  class_code text not null default 'SEMESTER-5',
+  completed_at timestamptz not null default now(),
+  primary key (user_id, task_id)
+);
+
 -- Fungsi pembersihan otomatis tugas yang sudah melewati deadline > 3 hari
 create or replace function public.cleanup_expired_tasks()
 returns void
@@ -74,6 +82,7 @@ alter table public.courses enable row level security;
 alter table public.tasks enable row level security;
 alter table public.activity_logs enable row level security;
 alter table public.announcements enable row level security;
+alter table public.user_task_completions enable row level security;
 
 create policy "Public read users" on public.app_users for select using (true);
 create policy "Public insert users" on public.app_users for insert with check (true);
@@ -99,13 +108,18 @@ create policy "Public insert announcements" on public.announcements for insert w
 create policy "Public update announcements" on public.announcements for update using (true);
 create policy "Public delete announcements" on public.announcements for delete using (true);
 
+create policy "Public read completions" on public.user_task_completions for select using (true);
+create policy "Public insert completions" on public.user_task_completions for insert with check (true);
+create policy "Public delete completions" on public.user_task_completions for delete using (true);
+
 -- Izin akses API untuk role anon & authenticated
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on all tables in schema public to anon, authenticated;
 alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated;
 
--- Aktifkan Realtime pada tabel jadwal, tugas, histori, & pengumuman
+-- Aktifkan Realtime pada tabel jadwal, tugas, histori, pengumuman, & ceklis per akun
 alter publication supabase_realtime add table public.courses;
 alter publication supabase_realtime add table public.tasks;
 alter publication supabase_realtime add table public.activity_logs;
 alter publication supabase_realtime add table public.announcements;
+alter publication supabase_realtime add table public.user_task_completions;

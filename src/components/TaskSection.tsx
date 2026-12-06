@@ -211,8 +211,8 @@ export function TaskSection({
       <div className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2 text-xs text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300">
         <Info className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
         <span>
-          Tanda centang <strong>Selesai</strong> hanya tersimpan di perangkat kamu sendiri dan tidak
-          memengaruhi tampilan di perangkat teman sekelas.
+          Tanda centang <strong>Selesai</strong> tersimpan khusus untuk akunmu (otomatis sinkron di
+          HP &amp; PC dengan akun yang sama, tidak memengaruhi akun teman sekelas).
         </span>
       </div>
 
@@ -308,8 +308,8 @@ export function TaskSection({
                     onClick={() => onToggleLocalDone(task.id)}
                     title={
                       isDone
-                        ? 'Tandai belum selesai (khusus perangkat ini)'
-                        : 'Tandai selesai (khusus perangkat ini)'
+                        ? 'Tandai belum selesai (khusus akunmu)'
+                        : 'Tandai selesai (khusus akunmu)'
                     }
                     className="mt-0.5 shrink-0 text-slate-400 transition hover:text-indigo-600"
                   >
