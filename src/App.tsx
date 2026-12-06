@@ -694,7 +694,6 @@ export function App() {
                     'Perubahan centang hanya tersimpan di perangkat ini.'
                   );
                 }}
-                onNotify={showToast}
                 onDelete={(task) =>
                   setConfirmState({
                     open: true,

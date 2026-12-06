@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Circle,
   Clock,
-  Copy,
   Edit2,
   Hourglass,
   Info,
@@ -17,7 +16,6 @@ import {
 import { PRIORITY_CONFIG } from '../lib/constants';
 import { formatDateTimeId, formatDeadlineCountdown } from '../lib/time';
 import type { Course, Task, TaskPriority } from '../types';
-import type { ToastType } from './ToastContainer';
 
 interface TaskSectionProps {
   tasks: Task[];
@@ -32,7 +30,6 @@ interface TaskSectionProps {
   onDelete: (task: Task) => void;
   onApprove: (task: Task) => Promise<void>;
   onReject: (task: Task) => Promise<void>;
-  onNotify: (type: ToastType, title: string, message?: string) => void;
 }
 
 export function TaskSection({
@@ -48,7 +45,6 @@ export function TaskSection({
   onDelete,
   onApprove,
   onReject,
-  onNotify,
 }: TaskSectionProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'done'>('all');
@@ -109,36 +105,6 @@ export function TaskSection({
       });
   }, [approvedTasks, completedIds, search, statusFilter, priorityFilter, courseFilter]);
 
-  async function handleCopyToWhatsApp() {
-    const activeList = [...approvedTasks]
-      .filter((t) => new Date(t.deadline).getTime() >= now.getTime())
-      .sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime());
-
-    if (activeList.length === 0) {
-      onNotify('info', 'Tidak Ada Tugas Aktif', 'Belum ada tugas mendatang untuk dibagikan.');
-      return;
-    }
-
-    const lines = activeList.map((t, idx) => {
-      const courseTag = t.course_name ? ` (${t.course_name})` : '';
-      const dl = formatDateTimeId(t.deadline);
-      const noteLine = t.notes ? `\n   Catatan: ${t.notes}` : '';
-      return `${idx + 1}. *${t.title}*${courseTag}\n   Deadline: ${dl}${noteLine}`;
-    });
-
-    const text = `📚 *LIST TUGAS PERKULIAHAN*\n\n${lines.join('\n\n')}\n\n_Diperbarui via KuliahSync_`;
-    try {
-      await navigator.clipboard.writeText(text);
-      onNotify(
-        'success',
-        'Disalin ke Clipboard!',
-        `${activeList.length} tugas aktif siap ditempel ke grup WhatsApp.`
-      );
-    } catch {
-      onNotify('error', 'Gagal Menyalin', 'Browser menolak akses clipboard.');
-    }
-  }
-
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -152,24 +118,14 @@ export function TaskSection({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void handleCopyToWhatsApp()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-950"
-          >
-            <Copy className="h-3.5 w-3.5" />
-            Salin ke WA
-          </button>
-          <button
-            type="button"
-            onClick={onAdd}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
-          >
-            <Plus className="h-4 w-4" />
-            {canManage ? 'Tambah Tugas' : 'Ajukan Tugas'}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onAdd}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+        >
+          <Plus className="h-4 w-4" />
+          {canManage ? 'Tambah Tugas' : 'Ajukan Tugas'}
+        </button>
       </div>
 
       {/* Panel Persetujuan Tugas Khusus Admin & Akun Utama */}

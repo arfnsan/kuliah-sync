@@ -30,7 +30,6 @@ Aplikasi web ringan, responsif (*mobile-first* & PWA), dan *real-time* untuk mem
 - **Sinkronisasi Cloud & Audit Trail:** Setiap tugas mencatat **Ditambahkan oleh** dan **Diperbarui oleh** sesuai akun yang login.
 - **Centang Pribadi Per Perangkat:** Tanda **Selesai** disimpan lokal di perangkat masing-masing, sehingga tidak memengaruhi status tugas di HP/laptop teman sekelas.
 - **Auto-Cleanup 3 Hari:** Tugas yang sudah melewati deadline lebih dari 3 hari otomatis terhapus dari database.
-- **Salin ke WhatsApp:** Tombol sekali klik untuk menyalin seluruh daftar tugas aktif dalam format rapi siap tempel ke grup WA kelas.
 - **Filter & Pencarian Lengkap:** Cari berdasarkan judul/pembuat, filter status (*Semua / Aktif / Selesai*), mata kuliah, dan prioritas.
 
 ### 🔐 Autentikasi, Hak Akses & Monitoring
