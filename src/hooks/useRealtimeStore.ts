@@ -328,48 +328,58 @@ export function useRealtimeStore(classCode: string) {
       .channel(`realtime:${normalizedCode}`)
       .on(
         'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'courses',
-          filter: `class_code=eq.${normalizedCode}`,
-        },
+        { event: 'INSERT', schema: 'public', table: 'courses', filter: `class_code=eq.${normalizedCode}` },
         (payload) => {
           if (!active) return;
-          if (payload.eventType === 'INSERT') {
-            const item = payload.new as Course;
-            setCourses((prev) => (prev.some((c) => c.id === item.id) ? prev : [...prev, item]));
-          } else if (payload.eventType === 'UPDATE') {
-            const item = payload.new as Course;
-            setCourses((prev) => prev.map((c) => (c.id === item.id ? item : c)));
-          } else if (payload.eventType === 'DELETE') {
-            const oldId = (payload.old as { id: string }).id;
-            setCourses((prev) => prev.filter((c) => c.id !== oldId));
+          const item = payload.new as Course;
+          setCourses((prev) => (prev.some((c) => c.id === item.id) ? prev : [...prev, item]));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'courses', filter: `class_code=eq.${normalizedCode}` },
+        (payload) => {
+          if (!active) return;
+          const item = payload.new as Course;
+          setCourses((prev) => prev.map((c) => (c.id === item.id ? item : c)));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'courses' },
+        (payload) => {
+          if (!active) return;
+          const oldId = (payload.old as { id?: string }).id;
+          if (oldId) setCourses((prev) => prev.filter((c) => c.id !== oldId));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'tasks', filter: `class_code=eq.${normalizedCode}` },
+        (payload) => {
+          if (!active) return;
+          const item = payload.new as Task;
+          if (!isTaskExpired(item)) {
+            setTasks((prev) => (prev.some((t) => t.id === item.id) ? prev : [...prev, item]));
           }
         }
       )
       .on(
         'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'tasks',
-          filter: `class_code=eq.${normalizedCode}`,
-        },
+        { event: 'UPDATE', schema: 'public', table: 'tasks', filter: `class_code=eq.${normalizedCode}` },
         (payload) => {
           if (!active) return;
-          if (payload.eventType === 'INSERT') {
-            const item = payload.new as Task;
-            if (!isTaskExpired(item)) {
-              setTasks((prev) => (prev.some((t) => t.id === item.id) ? prev : [...prev, item]));
-            }
-          } else if (payload.eventType === 'UPDATE') {
-            const item = payload.new as Task;
-            setTasks((prev) => prev.map((t) => (t.id === item.id ? item : t)));
-          } else if (payload.eventType === 'DELETE') {
-            const oldId = (payload.old as { id: string }).id;
-            setTasks((prev) => prev.filter((t) => t.id !== oldId));
-          }
+          const item = payload.new as Task;
+          setTasks((prev) => prev.map((t) => (t.id === item.id ? item : t)));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'tasks' },
+        (payload) => {
+          if (!active) return;
+          const oldId = (payload.old as { id?: string }).id;
+          if (oldId) setTasks((prev) => prev.filter((t) => t.id !== oldId));
         }
       )
       .on(
@@ -481,10 +491,19 @@ export function useRealtimeStore(classCode: string) {
       actorName: string
     ) => {
       if (syncMode === 'supabase' && supabase) {
-        const { error } = await supabase.from('courses').update(input).eq('id', id);
+        const { data, error } = await supabase
+          .from('courses')
+          .update(input)
+          .eq('id', id)
+          .select()
+          .single();
         if (error) {
           setErrorMsg(error.message);
           throw new Error(error.message);
+        }
+        if (data) {
+          const item = data as Course;
+          setCourses((prev) => prev.map((c) => (c.id === id ? item : c)));
         }
         await pushLog(actorName, 'Edit Jadwal', 'course', input.name || 'Memperbarui jadwal kuliah');
         return;
@@ -507,6 +526,7 @@ export function useRealtimeStore(classCode: string) {
           setErrorMsg(error.message);
           throw new Error(error.message);
         }
+        setCourses((prev) => prev.filter((c) => c.id !== id));
         await pushLog(actorName, 'Hapus Jadwal', 'course', courseName || id);
         return;
       }
@@ -574,10 +594,19 @@ export function useRealtimeStore(classCode: string) {
       actorName: string
     ) => {
       if (syncMode === 'supabase' && supabase) {
-        const { error } = await supabase.from('tasks').update(input).eq('id', id);
+        const { data, error } = await supabase
+          .from('tasks')
+          .update(input)
+          .eq('id', id)
+          .select()
+          .single();
         if (error) {
           setErrorMsg(error.message);
           throw new Error(error.message);
+        }
+        if (data) {
+          const item = data as Task;
+          setTasks((prev) => prev.map((t) => (t.id === id ? item : t)));
         }
         await pushLog(actorName, 'Edit Tugas', 'task', input.title || 'Memperbarui detail tugas');
         return;
@@ -600,6 +629,7 @@ export function useRealtimeStore(classCode: string) {
           setErrorMsg(error.message);
           throw new Error(error.message);
         }
+        setTasks((prev) => prev.filter((t) => t.id !== id));
         await pushLog(actorName, 'Hapus Tugas', 'task', taskTitle || id);
         return;
       }
