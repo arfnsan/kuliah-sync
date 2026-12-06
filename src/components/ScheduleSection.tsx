@@ -167,14 +167,14 @@ export function ScheduleSection({
                     return (
                       <div
                         key={course.id}
-                        className={`group relative rounded-xl border p-3.5 transition ${palette.bg} ${palette.border} dark:border-slate-700/80 dark:bg-slate-800/70 ${
+                        className={`group relative overflow-hidden rounded-xl border p-3.5 transition ${palette.bg} ${palette.border} dark:border-slate-700/80 dark:bg-slate-800/70 ${
                           liveStatus === 'ongoing'
                             ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-900'
                             : ''
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               {course.code && (
                                 <span
@@ -195,7 +195,7 @@ export function ScheduleSection({
                                 </span>
                               )}
                             </div>
-                            <h4 className={`mt-1 text-sm font-bold ${palette.text} dark:text-slate-100`}>
+                            <h4 className={`mt-1 break-words text-sm font-bold ${palette.text} dark:text-slate-100`}>
                               {course.name}
                             </h4>
                           </div>
@@ -255,11 +255,11 @@ export function ScheduleSection({
                                   href={parsedContact.href}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-md bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-50 dark:bg-slate-900 dark:text-emerald-400 dark:ring-emerald-800"
+                                  className="inline-flex max-w-full items-center gap-1 rounded-md bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-50 dark:bg-slate-900 dark:text-emerald-400 dark:ring-emerald-800"
                                 >
-                                  <Phone className="h-3 w-3" />
-                                  {parsedContact.label}
-                                  <ExternalLink className="h-2.5 w-2.5" />
+                                  <Phone className="h-3 w-3 shrink-0" />
+                                  <span className="truncate">{parsedContact.label}</span>
+                                  <ExternalLink className="h-2.5 w-2.5 shrink-0" />
                                 </a>
                               ) : (
                                 <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">

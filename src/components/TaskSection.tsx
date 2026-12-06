@@ -11,6 +11,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import { isPrimaryAdmin } from '../lib/auth';
 import { PRIORITY_CONFIG } from '../lib/constants';
 import { formatDateTimeId, formatDeadlineCountdown } from '../lib/time';
 import type { AuthUser, Course, Task, TaskPriority } from '../types';
@@ -224,9 +225,7 @@ export function TaskSection({
             const isDone = completedIds.has(task.id);
             const countdown = formatDeadlineCountdown(task.deadline, now, isDone);
             const prio = PRIORITY_CONFIG[task.priority] || PRIORITY_CONFIG.medium;
-            const canDelete =
-              currentUser.role === 'admin' ||
-              currentUser.name.toLowerCase() === task.created_by.toLowerCase();
+            const canDelete = currentUser.role === 'admin' || isPrimaryAdmin(currentUser);
 
             return (
               <div
@@ -258,10 +257,10 @@ export function TaskSection({
                   </button>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                         <h3
-                          className={`text-sm font-bold ${
+                          className={`break-words text-sm font-bold ${
                             isDone
                               ? 'text-slate-500 line-through dark:text-slate-400'
                               : 'text-slate-900 dark:text-slate-100'
@@ -270,15 +269,15 @@ export function TaskSection({
                           {task.title}
                         </h3>
                         {task.course_name && (
-                          <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                          <span className="max-w-full truncate rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
                             {task.course_name}
                           </span>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1">
+                      <div className="flex shrink-0 items-center gap-1">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${prio.badge}`}
+                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${prio.badge}`}
                         >
                           <span className={`h-1.5 w-1.5 rounded-full ${prio.dot}`} />
                           {prio.label}
