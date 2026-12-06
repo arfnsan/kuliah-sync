@@ -1,4 +1,5 @@
 import { isSupabaseConfigured, supabase } from './supabase';
+import { safeUuid } from './uuid';
 import type { ActivityLog } from '../types';
 
 const LOCAL_LOGS_PREFIX = 'kuliah_sync_logs_v1';
@@ -43,7 +44,7 @@ export async function recordActivity(input: {
   }
 
   const entry: ActivityLog = {
-    id: crypto.randomUUID(),
+    id: safeUuid(),
     class_code: normalizedCode,
     actor_name: input.actorName,
     action: input.action,

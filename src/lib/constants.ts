@@ -1,4 +1,5 @@
 import type { Course, CourseColor, TaskPriority } from '../types';
+import { safeUuid } from './uuid';
 
 export const DAYS_OF_WEEK = [
   { value: 1, label: 'Senin' },
@@ -78,7 +79,7 @@ export function createSampleCourses(classCode: string): Course[] {
   return [
     // HARI SENIN
     {
-      id: crypto.randomUUID(),
+      id: safeUuid(),
       class_code: classCode,
       code: 'TIF1504',
       name: 'Pemrograman Internet of Things (IoT)',
@@ -93,7 +94,7 @@ export function createSampleCourses(classCode: string): Course[] {
       created_at: now,
     },
     {
-      id: crypto.randomUUID(),
+      id: safeUuid(),
       class_code: classCode,
       code: 'TIF1507',
       name: 'Big Data (BIG DT)',
@@ -108,7 +109,7 @@ export function createSampleCourses(classCode: string): Course[] {
       created_at: now,
     },
     {
-      id: crypto.randomUUID(),
+      id: safeUuid(),
       class_code: classCode,
       code: 'TIF1509',
       name: 'Rekayasa Perangkat Lunak (RPL)',
@@ -123,7 +124,7 @@ export function createSampleCourses(classCode: string): Course[] {
       created_at: now,
     },
     {
-      id: crypto.randomUUID(),
+      id: safeUuid(),
       class_code: classCode,
       code: 'TIF1502',
       name: 'Human Computer Interaction (HCI)',
@@ -140,7 +141,7 @@ export function createSampleCourses(classCode: string): Course[] {
 
     // HARI RABU
     {
-      id: crypto.randomUUID(),
+      id: safeUuid(),
       class_code: classCode,
       code: 'TIF1503',
       name: 'Teknologi Grafika dan Multimedia (MEDIA)',
@@ -155,7 +156,7 @@ export function createSampleCourses(classCode: string): Course[] {
       created_at: now,
     },
     {
-      id: crypto.randomUUID(),
+      id: safeUuid(),
       class_code: classCode,
       code: 'TIF1506',
       name: 'Machine Learning (MAC)',
@@ -172,7 +173,7 @@ export function createSampleCourses(classCode: string): Course[] {
 
     // HARI KAMIS
     {
-      id: crypto.randomUUID(),
+      id: safeUuid(),
       class_code: classCode,
       code: 'TIF1510',
       name: 'Analisis dan Desain Perangkat Lunak (ANSI)',
@@ -187,7 +188,7 @@ export function createSampleCourses(classCode: string): Course[] {
       created_at: now,
     },
     {
-      id: crypto.randomUUID(),
+      id: safeUuid(),
       class_code: classCode,
       code: 'TIF1505',
       name: 'E-Commerce (E-COMM)',
@@ -202,7 +203,7 @@ export function createSampleCourses(classCode: string): Course[] {
       created_at: now,
     },
     {
-      id: crypto.randomUUID(),
+      id: safeUuid(),
       class_code: classCode,
       code: 'TIF1501',
       name: 'Statistik dan Probabilitas (STATIS)',
@@ -217,7 +218,7 @@ export function createSampleCourses(classCode: string): Course[] {
       created_at: now,
     },
     {
-      id: crypto.randomUUID(),
+      id: safeUuid(),
       class_code: classCode,
       code: 'TIF1508',
       name: 'Pemrograman Berbasis Objek 2 (PBO 2)',

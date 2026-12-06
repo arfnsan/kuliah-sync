@@ -7,6 +7,7 @@ import {
 } from '../lib/activity';
 import { createSampleCourses } from '../lib/constants';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { safeUuid } from '../lib/uuid';
 import type { ActivityLog, Announcement, Course, SyncMode, Task } from '../types';
 
 const STORAGE_KEY_PREFIX = 'kuliah_sync_v2';
@@ -459,7 +460,7 @@ export function useRealtimeStore(classCode: string) {
 
       const newCourse: Course = {
         ...input,
-        id: crypto.randomUUID(),
+        id: safeUuid(),
         class_code: normalizedCode,
         created_at: new Date().toISOString(),
       };
@@ -547,7 +548,7 @@ export function useRealtimeStore(classCode: string) {
 
       const newTask: Task = {
         ...input,
-        id: crypto.randomUUID(),
+        id: safeUuid(),
         class_code: normalizedCode,
         created_at: new Date().toISOString(),
       };
@@ -647,7 +648,7 @@ export function useRealtimeStore(classCode: string) {
       }
 
       const next: Announcement = {
-        id: announcement?.id || crypto.randomUUID(),
+        id: announcement?.id || safeUuid(),
         ...payload,
       };
       const annKey = getAnnouncementKey(normalizedCode);

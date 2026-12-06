@@ -1,5 +1,6 @@
 import { recordActivity } from './activity';
 import { isSupabaseConfigured, supabase } from './supabase';
+import { safeUuid } from './uuid';
 import type { AuthUser, UserRole } from '../types';
 
 const SESSION_KEY = 'kuliah_sync_session_v1';
@@ -166,7 +167,7 @@ export async function registerAccount(
 
   const role: UserRole = isPrimaryAdmin(name) ? 'admin' : 'member';
   const newRecord: StoredUserRecord = {
-    id: crypto.randomUUID(),
+    id: safeUuid(),
     name,
     role,
     password_hash: passwordHash,

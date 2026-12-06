@@ -35,7 +35,17 @@ import { ToastContainer, type ToastItem, type ToastType } from './components/Toa
 import { useRealtimeStore } from './hooks/useRealtimeStore';
 import { getStoredSession, isPrimaryAdmin, saveSession } from './lib/auth';
 import { getCourseLiveStatus, getDayNumber } from './lib/time';
+import { safeUuid } from './lib/uuid';
 import type { AuthUser, Course, Task } from './types';
+
+function sendBrowserNotification(title: string, body: string) {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  try {
+    new Notification(title, { body });
+  } catch {
+    // Browser mobile (Android Chrome) melarang new Notification() tanpa ServiceWorker
+  }
+}
 
 function getInitialClassCode(): string {
   const params = new URLSearchParams(window.location.search);
@@ -105,7 +115,7 @@ export function App() {
 
   const showToast = useCallback(
     (type: ToastType, title: string, message?: string) => {
-      const id = crypto.randomUUID();
+      const id = safeUuid();
       setToasts((prev) => [...prev.slice(-3), { id, type, title, message }]);
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -175,9 +185,10 @@ export function App() {
       const storageKey = `kuliah_sync_last_ann_notif:${classCode}`;
       const lastNotifiedAt = localStorage.getItem(storageKey);
       if (lastNotifiedAt !== announcement.updated_at) {
-        new Notification(`Pengumuman Baru: ${announcement.title}`, {
-          body: announcement.content.slice(0, 140),
-        });
+        sendBrowserNotification(
+          `Pengumuman Baru: ${announcement.title}`,
+          announcement.content.slice(0, 140)
+        );
         localStorage.setItem(storageKey, announcement.updated_at);
       }
     }
@@ -216,9 +227,10 @@ export function App() {
 
     if (urgent.length > 0) {
       urgent.forEach((t) => {
-        new Notification(`Pengingat Tugas: ${t.title}`, {
-          body: `${t.course_name ? `${t.course_name} • ` : ''}Deadline kurang dari 24 jam!`,
-        });
+        sendBrowserNotification(
+          `Pengingat Tugas: ${t.title}`,
+          `${t.course_name ? `${t.course_name} • ` : ''}Deadline kurang dari 24 jam!`
+        );
         notified.add(t.id);
       });
       sessionStorage.setItem('kuliah_sync_notified_ids', JSON.stringify(Array.from(notified)));
