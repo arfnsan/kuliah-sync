@@ -12,6 +12,13 @@ interface AuthGateProps {
   onNotify: (type: ToastType, title: string, message?: string) => void;
 }
 
+function formatTitleCase(value: string): string {
+  return value.replace(
+    /(^|\s)([a-z\u00C0-\u024F])/g,
+    (_, sep: string, ch: string) => `${sep}${ch.toUpperCase()}`
+  );
+}
+
 export function AuthGate({
   classCode,
   syncMode,
@@ -164,8 +171,9 @@ export function AuthGate({
               required
               minLength={2}
               autoComplete="username"
+              autoCapitalize="words"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => setName(formatTitleCase(e.target.value))}
               placeholder="Contoh: Budi Santoso"
               className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
