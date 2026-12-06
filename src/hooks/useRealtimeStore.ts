@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { clearAllActivityLogs, readLocalActivityLogs, recordActivity } from '../lib/activity';
+import {
+  clearAllActivityLogs,
+  getLogsKey,
+  readLocalActivityLogs,
+  recordActivity,
+} from '../lib/activity';
 import { createSampleCourses } from '../lib/constants';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import type { ActivityLog, Course, SyncMode, Task } from '../types';
+import type { ActivityLog, Announcement, Course, SyncMode, Task } from '../types';
 
 const STORAGE_KEY_PREFIX = 'kuliah_sync_v2';
 const LOCAL_DONE_PREFIX = 'kuliah_sync_done_v1';
-const LOCAL_LOGS_PREFIX = 'kuliah_sync_logs_v1';
+const LOCAL_ANNOUNCEMENT_PREFIX = 'kuliah_sync_ann_v1';
 const EXPIRE_AFTER_MS = 3 * 24 * 3600 * 1000; // 3 hari setelah deadline
 
 interface LocalPayload {
@@ -22,11 +27,20 @@ function getLocalDoneKey(classCode: string): string {
   return `${LOCAL_DONE_PREFIX}:${classCode.toUpperCase()}`;
 }
 
-function getLogsKey(classCode: string): string {
-  return `${LOCAL_LOGS_PREFIX}:${classCode.toUpperCase()}`;
+function getAnnouncementKey(classCode: string): string {
+  return `${LOCAL_ANNOUNCEMENT_PREFIX}:${classCode.toUpperCase()}`;
 }
 
-export function isTaskExpired(task: Task, nowMs = Date.now()): boolean {
+function readLocalAnnouncement(classCode: string): Announcement | null {
+  try {
+    const raw = localStorage.getItem(getAnnouncementKey(classCode));
+    return raw ? (JSON.parse(raw) as Announcement) : null;
+  } catch {
+    return null;
+  }
+}
+
+function isTaskExpired(task: Task, nowMs = Date.now()): boolean {
   const deadlineMs = new Date(task.deadline).getTime();
   return nowMs - deadlineMs > EXPIRE_AFTER_MS;
 }
@@ -76,6 +90,7 @@ export function useRealtimeStore(classCode: string) {
   const [courses, setCourses] = useState<Course[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
+  const [announcement, setAnnouncement] = useState<Announcement | null>(null);
   const [completedIds, setCompletedIds] = useState<Set<string>>(() =>
     readLocalCompletedIds(normalizedCode)
   );
@@ -164,14 +179,17 @@ export function useRealtimeStore(classCode: string) {
       setCourses(data.courses);
       setTasks(data.tasks);
       setActivityLogs(readLocalActivityLogs(normalizedCode));
+      setAnnouncement(readLocalAnnouncement(normalizedCode));
       setSyncMode('local');
       setRealtimeStatus('local');
       setLoading(false);
 
       const key = getStorageKey(normalizedCode);
       const logsKey = getLogsKey(normalizedCode);
+      const annKey = getAnnouncementKey(normalizedCode);
       const ch = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(key) : null;
       const logsCh = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(logsKey) : null;
+      const annCh = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(annKey) : null;
 
       if (ch) {
         ch.onmessage = (ev: MessageEvent<LocalPayload>) => {
@@ -185,6 +203,12 @@ export function useRealtimeStore(classCode: string) {
         logsCh.onmessage = (ev: MessageEvent<ActivityLog[]>) => {
           if (!active) return;
           setActivityLogs(ev.data);
+        };
+      }
+      if (annCh) {
+        annCh.onmessage = (ev: MessageEvent<Announcement | null>) => {
+          if (!active) return;
+          setAnnouncement(ev.data);
         };
       }
       const onStorage = (ev: StorageEvent) => {
@@ -204,6 +228,12 @@ export function useRealtimeStore(classCode: string) {
           } catch {
             // ignore
           }
+        } else if (ev.key === annKey) {
+          try {
+            setAnnouncement(JSON.parse(ev.newValue) as Announcement | null);
+          } catch {
+            // ignore
+          }
         }
       };
       window.addEventListener('storage', onStorage);
@@ -212,6 +242,7 @@ export function useRealtimeStore(classCode: string) {
         active = false;
         ch?.close();
         logsCh?.close();
+        annCh?.close();
         window.removeEventListener('storage', onStorage);
       };
     }
@@ -232,7 +263,7 @@ export function useRealtimeStore(classCode: string) {
         .eq('class_code', normalizedCode)
         .lt('deadline', cutoffIso);
 
-      const [coursesRes, tasksRes, logsRes] = await Promise.all([
+      const [coursesRes, tasksRes, logsRes, annRes] = await Promise.all([
         client
           .from('courses')
           .select('*')
@@ -250,6 +281,11 @@ export function useRealtimeStore(classCode: string) {
           .eq('class_code', normalizedCode)
           .order('created_at', { ascending: false })
           .limit(200),
+        client
+          .from('announcements')
+          .select('*')
+          .eq('class_code', normalizedCode)
+          .maybeSingle(),
       ]);
 
       if (!active) return;
@@ -277,6 +313,9 @@ export function useRealtimeStore(classCode: string) {
         setTasks(fetchedTasks);
         if (!logsRes.error && logsRes.data) {
           setActivityLogs(logsRes.data as ActivityLog[]);
+        }
+        if (!annRes.error) {
+          setAnnouncement((annRes.data as Announcement | null) ?? null);
         }
       }
       setLoading(false);
@@ -352,6 +391,23 @@ export function useRealtimeStore(classCode: string) {
             if (oldId) {
               setActivityLogs((prev) => prev.filter((l) => l.id !== oldId));
             }
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'announcements',
+          filter: `class_code=eq.${normalizedCode}`,
+        },
+        (payload) => {
+          if (!active) return;
+          if (payload.eventType === 'DELETE') {
+            setAnnouncement(null);
+          } else {
+            setAnnouncement(payload.new as Announcement);
           }
         }
       )
@@ -556,10 +612,67 @@ export function useRealtimeStore(classCode: string) {
     [courses, persistLocal, pushLog, syncMode]
   );
 
+  const saveAnnouncement = useCallback(
+    async (
+      input: { title: string; content: string; is_active: boolean },
+      actorName: string
+    ) => {
+      const payload = {
+        class_code: normalizedCode,
+        title: input.title.trim() || 'Info Perkuliahan',
+        content: input.content.trim(),
+        is_active: input.is_active,
+        updated_by: actorName,
+        updated_at: new Date().toISOString(),
+      };
+
+      if (syncMode === 'supabase' && supabase) {
+        const { data, error } = await supabase
+          .from('announcements')
+          .upsert(payload, { onConflict: 'class_code' })
+          .select()
+          .single();
+        if (error) {
+          setErrorMsg(error.message);
+          throw new Error(error.message);
+        }
+        setAnnouncement(data as Announcement);
+        await pushLog(
+          actorName,
+          'Update Pengumuman',
+          'course',
+          `${payload.title}${payload.is_active ? ' (Aktif)' : ' (Disembunyikan)'}`
+        );
+        return;
+      }
+
+      const next: Announcement = {
+        id: announcement?.id || crypto.randomUUID(),
+        ...payload,
+      };
+      const annKey = getAnnouncementKey(normalizedCode);
+      localStorage.setItem(annKey, JSON.stringify(next));
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel(annKey);
+        ch.postMessage(next);
+        ch.close();
+      }
+      setAnnouncement(next);
+      await pushLog(
+        actorName,
+        'Update Pengumuman',
+        'course',
+        `${payload.title}${payload.is_active ? ' (Aktif)' : ' (Disembunyikan)'}`
+      );
+    },
+    [announcement?.id, normalizedCode, pushLog, syncMode]
+  );
+
   return {
     courses,
     tasks,
     activityLogs,
+    announcement,
     completedIds,
     loading,
     syncMode,
@@ -575,5 +688,6 @@ export function useRealtimeStore(classCode: string) {
     addTask,
     updateTask,
     deleteTask,
+    saveAnnouncement,
   };
 }

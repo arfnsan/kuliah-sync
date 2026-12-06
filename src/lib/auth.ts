@@ -21,13 +21,10 @@ function fromHex(hex: string): Uint8Array {
   return new Uint8Array(pairs.map((p) => parseInt(p, 16)));
 }
 
-/** Hash password menggunakan PBKDF2-SHA256 dengan salt acak 16 byte */
-export async function hashPassword(password: string): Promise<string> {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const enc = new TextEncoder();
+async function derivePbkdf2Hex(password: string, salt: Uint8Array): Promise<string> {
   const keyMaterial = await crypto.subtle.importKey(
     'raw',
-    enc.encode(password),
+    new TextEncoder().encode(password),
     'PBKDF2',
     false,
     ['deriveBits']
@@ -42,7 +39,14 @@ export async function hashPassword(password: string): Promise<string> {
     keyMaterial,
     256
   );
-  return `${toHex(salt)}:${toHex(bits)}`;
+  return toHex(bits);
+}
+
+/** Hash password menggunakan PBKDF2-SHA256 dengan salt acak 16 byte */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hashHex = await derivePbkdf2Hex(password, salt);
+  return `${toHex(salt)}:${hashHex}`;
 }
 
 /** Verifikasi password terhadap hash tersimpan */
@@ -52,26 +56,7 @@ export async function verifyPassword(
 ): Promise<boolean> {
   const [saltHex, hashHex] = storedHash.split(':');
   if (!saltHex || !hashHex) return false;
-  const salt = fromHex(saltHex);
-  const enc = new TextEncoder();
-  const keyMaterial = await crypto.subtle.importKey(
-    'raw',
-    enc.encode(password),
-    'PBKDF2',
-    false,
-    ['deriveBits']
-  );
-  const bits = await crypto.subtle.deriveBits(
-    {
-      name: 'PBKDF2',
-      salt: salt as BufferSource,
-      iterations: 100_000,
-      hash: 'SHA-256',
-    },
-    keyMaterial,
-    256
-  );
-  return toHex(bits) === hashHex;
+  return (await derivePbkdf2Hex(password, fromHex(saltHex))) === hashHex;
 }
 
 export const PRIMARY_ADMIN_NAME = 'Muhammad Arifin Ikhsan';

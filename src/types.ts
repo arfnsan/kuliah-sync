@@ -50,4 +50,14 @@ export interface ActivityLog {
   created_at: string;
 }
 
+export interface Announcement {
+  id: string;
+  class_code: string;
+  title: string;
+  content: string;
+  is_active: boolean;
+  updated_by: string;
+  updated_at: string;
+}
+
 export type SyncMode = 'supabase' | 'local';

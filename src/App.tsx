@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Bell,
@@ -12,6 +12,7 @@ import {
   LayoutGrid,
   ListTodo,
   LogOut,
+  Megaphone,
   Moon,
   Share2,
   ShieldCheck,
@@ -20,6 +21,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { AnnouncementModal } from './components/AnnouncementModal';
 import { AuthGate } from './components/AuthGate';
 import { ConfirmModal } from './components/ConfirmModal';
 import { CourseModal } from './components/CourseModal';
@@ -76,6 +78,11 @@ export function App() {
     mode: 'self' | 'admin_reset';
     targetUser: AuthUser | null;
   }>({ open: false, mode: 'self', targetUser: null });
+  const [announcementModal, setAnnouncementModal] = useState<{
+    open: boolean;
+    mode: 'view' | 'edit';
+  }>({ open: false, mode: 'view' });
+  const hasShownAnnouncementRef = useRef(false);
   const [confirmState, setConfirmState] = useState<{
     open: boolean;
     title: string;
@@ -110,6 +117,7 @@ export function App() {
     courses,
     tasks,
     activityLogs,
+    announcement,
     completedIds,
     loading,
     syncMode,
@@ -125,7 +133,17 @@ export function App() {
     addTask,
     updateTask,
     deleteTask,
+    saveAnnouncement,
   } = useRealtimeStore(classCode);
+
+  // Tampilkan pop-up pengumuman perkuliahan setiap membuka / refresh aplikasi
+  useEffect(() => {
+    if (!currentUser || loading || hasShownAnnouncementRef.current) return;
+    if (announcement && announcement.is_active && announcement.content.trim()) {
+      hasShownAnnouncementRef.current = true;
+      setAnnouncementModal({ open: true, mode: 'view' });
+    }
+  }, [currentUser, loading, announcement]);
 
   // Sinkronkan class `dark` pada <html>
   useEffect(() => {
@@ -208,6 +226,7 @@ export function App() {
     saveSession(null);
     setCurrentUser(null);
     setActiveTab('all');
+    hasShownAnnouncementRef.current = false;
     showToast('info', 'Berhasil Keluar', 'Kamu telah keluar dari akun.');
   }
 
@@ -315,6 +334,30 @@ export function App() {
                   : 'Menghubungkan...'}
               </span>
             </div>
+
+            {/* Tombol Pengumuman Perkuliahan */}
+            {(canManageSchedule || (announcement?.is_active && announcement.content.trim())) && (
+              <button
+                type="button"
+                onClick={() =>
+                  setAnnouncementModal({
+                    open: true,
+                    mode: canManageSchedule ? 'edit' : 'view',
+                  })
+                }
+                title={
+                  canManageSchedule
+                    ? 'Atur pesan pengumuman perkuliahan'
+                    : 'Lihat pengumuman perkuliahan'
+                }
+                className="relative rounded-xl border border-indigo-200 bg-indigo-50 p-1.5 text-indigo-600 transition hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-950"
+              >
+                <Megaphone className="h-4 w-4" />
+                {announcement?.is_active && announcement.content.trim() && (
+                  <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-rose-500" />
+                )}
+              </button>
+            )}
 
             {/* Toggle Pengingat Deadline */}
             <button
@@ -704,6 +747,33 @@ export function App() {
         }}
       />
 
+      <AnnouncementModal
+        open={announcementModal.open}
+        initialMode={announcementModal.mode}
+        announcement={announcement}
+        canEdit={canManageSchedule}
+        onClose={() => setAnnouncementModal((prev) => ({ ...prev, open: false }))}
+        onSave={async (input) => {
+          try {
+            await saveAnnouncement(input, currentUser.name);
+            showToast(
+              'success',
+              'Pengumuman Disimpan',
+              input.is_active
+                ? 'Pesan perkuliahan akan tampil otomatis saat aplikasi dibuka/refresh.'
+                : 'Pengumuman disimpan dalam kondisi disembunyikan.'
+            );
+          } catch (err) {
+            showToast(
+              'error',
+              'Gagal Menyimpan Pengumuman',
+              err instanceof Error ? err.message : 'Terjadi kesalahan.'
+            );
+            throw err;
+          }
+        }}
+      />
+
       {/* Navigasi Bawah Khusus Mobile */}
       <nav
         aria-label="Navigasi Mobile"
@@ -751,5 +821,3 @@ export function App() {
     </div>
   );
 }
-
-export default App;

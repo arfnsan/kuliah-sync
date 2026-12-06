@@ -47,6 +47,16 @@ create table if not exists public.activity_logs (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.announcements (
+  id uuid primary key default gen_random_uuid(),
+  class_code text not null unique,
+  title text not null default 'Info Perkuliahan',
+  content text not null default '',
+  is_active boolean not null default true,
+  updated_by text not null default 'Muhammad Arifin Ikhsan',
+  updated_at timestamptz not null default now()
+);
+
 -- Fungsi pembersihan otomatis tugas yang sudah melewati deadline > 3 hari
 create or replace function public.cleanup_expired_tasks()
 returns void
@@ -62,6 +72,7 @@ alter table public.app_users enable row level security;
 alter table public.courses enable row level security;
 alter table public.tasks enable row level security;
 alter table public.activity_logs enable row level security;
+alter table public.announcements enable row level security;
 
 create policy "Public read users" on public.app_users for select using (true);
 create policy "Public insert users" on public.app_users for insert with check (true);
@@ -82,7 +93,18 @@ create policy "Public read logs" on public.activity_logs for select using (true)
 create policy "Public insert logs" on public.activity_logs for insert with check (true);
 create policy "Public delete logs" on public.activity_logs for delete using (true);
 
--- Aktifkan Realtime pada tabel jadwal, tugas, akun, & histori
+create policy "Public read announcements" on public.announcements for select using (true);
+create policy "Public insert announcements" on public.announcements for insert with check (true);
+create policy "Public update announcements" on public.announcements for update using (true);
+create policy "Public delete announcements" on public.announcements for delete using (true);
+
+-- Izin akses API untuk role anon & authenticated
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to anon, authenticated;
+alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated;
+
+-- Aktifkan Realtime pada tabel jadwal, tugas, histori, & pengumuman
 alter publication supabase_realtime add table public.courses;
 alter publication supabase_realtime add table public.tasks;
 alter publication supabase_realtime add table public.activity_logs;
+alter publication supabase_realtime add table public.announcements;

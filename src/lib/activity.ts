@@ -3,7 +3,7 @@ import type { ActivityLog } from '../types';
 
 const LOCAL_LOGS_PREFIX = 'kuliah_sync_logs_v1';
 
-function getLogsKey(classCode: string): string {
+export function getLogsKey(classCode: string): string {
   return `${LOCAL_LOGS_PREFIX}:${classCode.toUpperCase()}`;
 }
 
