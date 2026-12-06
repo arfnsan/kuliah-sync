@@ -258,7 +258,7 @@ export function ScheduleSection({
                                   className="inline-flex max-w-full items-center gap-1 rounded-md bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-50 dark:bg-slate-900 dark:text-emerald-400 dark:ring-emerald-800"
                                 >
                                   <Phone className="h-3 w-3 shrink-0" />
-                                  <span className="truncate">{parsedContact.label}</span>
+                                  <span className="break-words">{parsedContact.label}</span>
                                   <ExternalLink className="h-2.5 w-2.5 shrink-0" />
                                 </a>
                               ) : (

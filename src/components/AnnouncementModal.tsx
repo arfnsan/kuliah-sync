@@ -71,7 +71,7 @@ export function AnnouncementModal({
                   <Sparkles className="h-3 w-3" />
                   Pengumuman Kelas
                 </div>
-                <h3 className="mt-1 truncate text-base font-bold sm:text-lg">
+                <h3 className="mt-1 break-words text-base font-bold sm:text-lg">
                   {mode === 'edit'
                     ? 'Atur Pesan Perkuliahan'
                     : announcement?.title || 'Info Perkuliahan'}

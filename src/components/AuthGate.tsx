@@ -81,7 +81,7 @@ export function AuthGate({
                   {classCode}
                 </span>
               </div>
-              <p className="truncate text-[11px] text-slate-500 sm:text-xs dark:text-slate-400">
+              <p className="text-[11px] text-slate-500 sm:text-xs dark:text-slate-400">
                 Jadwal & List Tugas Semester 5
               </p>
             </div>

@@ -367,14 +367,14 @@ export function App() {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 sm:gap-2">
-                  <h1 className="truncate text-sm font-bold tracking-tight text-slate-900 sm:text-lg dark:text-slate-100">
+                  <h1 className="text-sm font-bold tracking-tight text-slate-900 sm:text-lg dark:text-slate-100">
                     KuliahSync
                   </h1>
                   <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 sm:px-2 sm:text-[11px] dark:bg-slate-800 dark:text-slate-200">
                     {classCode}
                   </span>
                 </div>
-                <p className="truncate text-[10px] text-slate-500 sm:text-[11px] dark:text-slate-400">
+                <p className="text-[10px] text-slate-500 sm:text-[11px] dark:text-slate-400">
                   {formattedClock}
                 </p>
               </div>
@@ -499,7 +499,7 @@ export function App() {
               ) : (
                 <UserCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
               )}
-              <span className="truncate">{currentUser.name}</span>
+              <span className="break-words">{currentUser.name}</span>
               {isMainAccount && (
                 <span className="shrink-0 rounded bg-indigo-600 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
                   Utama
@@ -560,7 +560,7 @@ export function App() {
             <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
               {stats.todayCount}
             </p>
-            <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 break-words text-[11px] text-slate-500 dark:text-slate-400">
               {stats.ongoingCourse
                 ? `Sedang berlangsung: ${stats.ongoingCourse.name}`
                 : 'Tidak ada kelas berlangsung saat ini'}

@@ -148,7 +148,7 @@ export function TaskSection({
                       {task.title}
                     </p>
                     {task.course_name && (
-                      <span className="max-w-full truncate rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                      <span className="break-words rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
                         {task.course_name}
                       </span>
                     )}
@@ -333,7 +333,7 @@ export function TaskSection({
                           {task.title}
                         </h3>
                         {task.course_name && (
-                          <span className="max-w-full truncate rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                          <span className="break-words rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
                             {task.course_name}
                           </span>
                         )}
