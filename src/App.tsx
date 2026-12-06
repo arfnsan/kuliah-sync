@@ -38,12 +38,23 @@ import { getCourseLiveStatus, getDayNumber } from './lib/time';
 import { safeUuid } from './lib/uuid';
 import type { AuthUser, Course, Task } from './types';
 
-function sendBrowserNotification(title: string, body: string) {
+async function sendBrowserNotification(title: string, body: string) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   try {
-    new Notification(title, { body });
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        await reg.showNotification(title, {
+          body,
+          icon: '/icon.svg',
+          badge: '/icon.svg',
+        });
+        return;
+      }
+    }
+    new Notification(title, { body, icon: '/icon.svg' });
   } catch {
-    // Browser mobile (Android Chrome) melarang new Notification() tanpa ServiceWorker
+    // Abaikan jika browser membatasi notifikasi
   }
 }
 
@@ -185,7 +196,7 @@ export function App() {
       const storageKey = `kuliah_sync_last_ann_notif:${classCode}`;
       const lastNotifiedAt = localStorage.getItem(storageKey);
       if (lastNotifiedAt !== announcement.updated_at) {
-        sendBrowserNotification(
+        void sendBrowserNotification(
           `Pengumuman Baru: ${announcement.title}`,
           announcement.content.slice(0, 140)
         );
@@ -222,14 +233,17 @@ export function App() {
     const urgent = tasks.filter((t) => {
       if (completedIds.has(t.id) || notified.has(t.id)) return false;
       const diff = new Date(t.deadline).getTime() - now.getTime();
-      return diff > 0 && diff <= 24 * 3600 * 1000;
+      return diff <= 24 * 3600 * 1000;
     });
 
     if (urgent.length > 0) {
       urgent.forEach((t) => {
-        sendBrowserNotification(
-          `Pengingat Tugas: ${t.title}`,
-          `${t.course_name ? `${t.course_name} • ` : ''}Deadline kurang dari 24 jam!`
+        const isOverdue = new Date(t.deadline).getTime() <= now.getTime();
+        void sendBrowserNotification(
+          isOverdue ? `Tugas Terlambat: ${t.title}` : `Pengingat Tugas: ${t.title}`,
+          `${t.course_name ? `${t.course_name} • ` : ''}${
+            isOverdue ? 'Sudah melewati deadline!' : 'Deadline kurang dari 24 jam!'
+          }`
         );
         notified.add(t.id);
       });
